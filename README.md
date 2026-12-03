@@ -45,14 +45,13 @@ For S-Corp owners (2% shareholders), health insurance coverage offers two distin
 
 ## ✨ 2027 Key Features
 
-* **2027 HHS Federal Poverty Guidelines:** Accurate baseline calculations based on official 2027 coverage year guidelines ($15,960 base for 1 person + $5,680 per additional person in the 48 contiguous states & D.C.).
-* **Strict 400% FPL Cliff vs. Policy Extension Toggle:** 
-  * *Strict 400% Cliff (Standard 2027 Rule):* Subsidies automatically drop to $0 once MAGI crosses 400% FPL ($63,840 for single, $109,280 for family of 3).
-  * *Enhanced Subsidies (Extension Scenario):* Simulates continued subsidies with household contributions capped at 8.5% of income.
-* **Actionable Cliff Gap Calculation:** Informs you of the exact dollar amount household MAGI exceeds the 400% FPL threshold, recommending pre-tax 401(k), HSA, or capital loss harvesting adjustments to recapture eligibility.
-* **2027 Statutory HDHP & HSA Presets:** Quick-select presets for **Individual HDHP** ($1,750 deductible / $8,700 OOP max) and **Family HDHP** ($3,500 deductible / $17,400 OOP max) alongside updated 2027 HSA contribution limits ($4,500 individual / $9,000 family).
-* **Total Cost of Ownership (TCO) Modeling:** Evaluates net premium combined with out-of-pocket costs across Low ($1,000), Medium ($10,000), and High/Catastrophic ($75,000) medical utilization scenarios.
-* **AI Financial Advisor with Search Grounding:** Powered by **Google Gemini 3.8 Flash** with live Google Search grounding to cite 2027 IRS notices and Form 8962 rules.
+* **2027 HHS Federal Poverty Guidelines (All 50 States & D.C.):** Accurate baseline calculations based on official 2027 coverage year guidelines ($15,960 base + $5,680/person in the 48 contiguous states & D.C., plus Alaska and Hawaii schedules).
+* **Dynamic Form 8962 PTC Sliding-Scale Engine + Manual Override:** Dynamically computes expected household contribution percentages and Premium Tax Credits against the Benchmark Silver Plan (SLCSP) under both the **Strict 400% FPL Cliff** and **Extended Subsidies (8.5% cap)** scenarios.
+* **IRS Rev. Proc. 2014-41 Combined ACA + SEHI Solver:** Iterative circular solver allowing S-Corp >2% shareholders on an individual ACA Marketplace policy to claim *both* the Premium Tax Credit (Form 8962) and the Self-Employed Health Insurance (SEHI) deduction (Form 7206 / Schedule 1) on the net unsubsidized premium.
+* **S-Corp Schedule K-1 Profit, 25% Employer 401(k) Profit Sharing & QBI (§ 199A) Modeling:** Accurately models Form 1120-S officer compensation deductions, Form 7206 Medicare wage caps, Federal + State marginal tax savings, and the 20% Section 199A Qualified Business Income (QBI) deduction interaction.
+* **Spouse Attribution (IRC § 318) & Employer Coverage (ESI) Firewall:** Enforces IRC § 318 constructive ownership rules when a spouse is employed by the S-Corp, and warns when an outside spouse's employer health plan triggers the IRC § 162(l)(2)(B) SEHI bar and ACA § 36B subsidy firewall.
+* **One-Click MAGI Cliff Optimizer & Interactive Cliff Curve:** Calculates exact remaining 2027 contribution room across Household HSA ($4,500/$9,000), Employee 401(k) ($24,500), S-Corp 25% Employer 401(k), and Capital Loss Harvesting ($3,000) to drop MAGI below 400% FPL with a single click.
+* **AI Financial Advisor with Search Grounding:** Powered by **Google Gemini 2.5 Flash** with live Google Search grounding to cite IRS Notice 2008-1, Form 7206, Form 8962, and Rev. Proc. 2014-41 rules.
 
 ---
 
