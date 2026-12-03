@@ -8,8 +8,6 @@ import {
   AlertTriangle,
   Shield,
   HelpCircle,
-  Sparkles,
-  CheckCircle2,
   Sliders,
   Layers,
   Zap,
@@ -193,7 +191,7 @@ const App: React.FC = () => {
     const effectiveEmployer401k = Math.min(sCorpEmployer401k, maxEmployer401k);
 
     // HDHP & HSA Statutory Checks (IRC § 223)
-    const isFamilyCoverage = householdSize > 1 || spouse.grossPay > 0;
+    const isFamilyCoverage = householdSize > 1;
     const minHdhpDeductible = isFamilyCoverage
       ? HDHP_2027_FAMILY_MIN_DEDUCTIBLE
       : HDHP_2027_SELF_MIN_DEDUCTIBLE;
@@ -339,28 +337,59 @@ const App: React.FC = () => {
     let finalMAGI = magiBeforeSehi;
     let acaDeductibleSEHI = 0;
     let ptcEval = computePtcForMagi(finalMAGI);
+    const targetMagi = 4.0 * povertyLevel;
+    let cliffGap = 0;
 
     if (applySehiToAca && !spouseHasEsiOffer && netEarnedIncomeForSehi > 0) {
       // Fixed-point iteration per Rev. Proc. 2014-41 Section 4
-      for (let i = 0; i < 12; i++) {
-        const netPrem = Math.max(0, scen2Plan.annualPremium - ptcEval.ptc);
+      let converged = false;
+      let minOscillatingOverCliffMagi = Infinity;
+
+      for (let i = 0; i < 20; i++) {
+        const prevMagi = finalMAGI;
+        const prevPtc = ptcEval.ptc;
+        const netPrem = Math.max(0, scen2Plan.annualPremium - prevPtc);
         acaDeductibleSEHI = Math.min(netPrem, netEarnedIncomeForSehi);
         finalMAGI = Math.max(0, magiBeforeSehi - acaDeductibleSEHI);
         ptcEval = computePtcForMagi(finalMAGI);
+
+        if (ptcEval.cliffHit && finalMAGI > targetMagi) {
+          minOscillatingOverCliffMagi = Math.min(minOscillatingOverCliffMagi, finalMAGI);
+        }
+
+        if (Math.abs(finalMAGI - prevMagi) < 0.5 && Math.abs(ptcEval.ptc - prevPtc) < 0.5) {
+          converged = true;
+          break;
+        }
+      }
+
+      if (!converged) {
+        // Oscillated across the 400% FPL cliff: no simultaneous PTC + SEHI fixed point exists.
+        // Fall back to $0 PTC with full eligible SEHI deduction so AGI/MAGI reconcile accurately.
+        acaDeductibleSEHI = Math.min(scen2Plan.annualPremium, netEarnedIncomeForSehi);
+        finalMAGI = Math.max(0, magiBeforeSehi - acaDeductibleSEHI);
+        ptcEval = {
+          fplPct: povertyLevel > 0 ? (finalMAGI / povertyLevel) * 100 : 0,
+          cliffHit: true,
+          expectedPct: 100,
+          expectedContrib: finalMAGI,
+          ptc: 0,
+        };
+        if (Number.isFinite(minOscillatingOverCliffMagi) && minOscillatingOverCliffMagi > targetMagi) {
+          cliffGap = Math.ceil(minOscillatingOverCliffMagi - targetMagi);
+        }
       }
     }
 
     const subsidy = ptcEval.ptc;
     const hitCliff = ptcEval.cliffHit;
     const fplPercentage = ptcEval.fplPct;
-    const targetMagi = 4.0 * povertyLevel;
-    const cliffGap =
-      hitCliff && finalMAGI > targetMagi ? Math.ceil(finalMAGI - targetMagi) : 0;
+    if (hitCliff && cliffGap === 0 && finalMAGI > targetMagi) {
+      cliffGap = Math.ceil(finalMAGI - targetMagi);
+    }
 
     const netPremiumAfterSubsidy = Math.max(0, scen2Plan.annualPremium - subsidy);
-    if (applySehiToAca && !spouseHasEsiOffer) {
-      acaDeductibleSEHI = Math.min(netPremiumAfterSubsidy, netEarnedIncomeForSehi);
-    } else {
+    if (!applySehiToAca || spouseHasEsiOffer || netEarnedIncomeForSehi <= 0) {
       acaDeductibleSEHI = 0;
     }
 
@@ -414,61 +443,62 @@ const App: React.FC = () => {
     const medium = createUsageScenario('Medium', 10000);
     const high = createUsageScenario('High', 75000);
 
-    // 8. MAGI Sensitivity Curve Data (from 150% FPL to 520% FPL)
-    const magiCurve: MagiCurvePoint[] = [];
-    const minCurveMagi = Math.round(povertyLevel * 1.5);
+    // 8. MAGI Sensitivity Curve Data (covers user MAGI and 150% to 520% FPL)
+    const magiPointMap = new Map<number, MagiCurvePoint>();
+    const minCurveMagi = Math.min(
+      Math.round(povertyLevel * 1.5),
+      Math.max(0, Math.round(finalMAGI * 0.85))
+    );
     const maxCurveMagi = Math.max(
       Math.round(povertyLevel * 5.2),
       Math.round(finalMAGI * 1.15)
     );
     const step = Math.max(1000, Math.round((maxCurveMagi - minCurveMagi) / 36));
 
-    for (let m = minCurveMagi; m <= maxCurveMagi; m += step) {
-      const evalPoint = computePtcForMagi(m);
+    const addCurvePoint = (m: number, isCurrent = false) => {
+      const roundedM = Math.round(m);
+      const evalPoint = computePtcForMagi(roundedM);
       const netPremAfterSub = Math.max(0, scen2Plan.annualPremium - evalPoint.ptc);
       const pointSehi =
         applySehiToAca && !spouseHasEsiOffer
           ? Math.min(netPremAfterSub, netEarnedIncomeForSehi)
           : 0;
       const pointSehiTaxSavings = pointSehi * (effectiveTaxRateForSehi / 100);
-      magiCurve.push({
-        magi: m,
+      magiPointMap.set(roundedM, {
+        magi: roundedM,
         fplPercent: evalPoint.fplPct,
         scen1NetCost: netCostScen1,
         scen2NetCost: Math.max(0, netPremAfterSub - pointSehiTaxSavings),
         subsidy: evalPoint.ptc,
+        isCurrent,
       });
+    };
+
+    for (let m = minCurveMagi; m <= maxCurveMagi; m += step) {
+      addCurvePoint(m);
     }
 
     // Add exact points around 400% cliff so step drop is crisp
     const cliffThreshold = Math.floor(povertyLevel * 4);
     [cliffThreshold - 50, cliffThreshold + 50, finalMAGI].forEach((specialMagi) => {
       if (specialMagi >= minCurveMagi && specialMagi <= maxCurveMagi) {
-        const evalPoint = computePtcForMagi(specialMagi);
-        const netPremAfterSub = Math.max(0, scen2Plan.annualPremium - evalPoint.ptc);
-        const pointSehi =
-          applySehiToAca && !spouseHasEsiOffer
-            ? Math.min(netPremAfterSub, netEarnedIncomeForSehi)
-            : 0;
-        const pointSehiTaxSavings = pointSehi * (effectiveTaxRateForSehi / 100);
-        magiCurve.push({
-          magi: specialMagi,
-          fplPercent: evalPoint.fplPct,
-          scen1NetCost: netCostScen1,
-          scen2NetCost: Math.max(0, netPremAfterSub - pointSehiTaxSavings),
-          subsidy: evalPoint.ptc,
-          isCurrent: specialMagi === finalMAGI,
-        });
+        addCurvePoint(specialMagi, specialMagi === finalMAGI);
       }
     });
-    magiCurve.sort((a, b) => a.magi - b.magi);
+    const magiCurve: MagiCurvePoint[] = Array.from(magiPointMap.values()).sort(
+      (a, b) => a.magi - b.magi
+    );
 
-    // 9. Available Pre-Tax Levers to Reduce MAGI
+    // 9. Available Pre-Tax Levers to Reduce MAGI (respecting IRC § 415(c) $72k combined limit & HDHP eligibility)
     const owner401kRoom = Math.max(
       0,
       Math.min(sCorpOwner.grossPay, ELECTIVE_401K_2027_LIMIT) - effectiveOwner401k
     );
-    const employer401kRoom = Math.max(0, maxEmployer401k - effectiveEmployer401k);
+    const maxEmployerAfterFullEmployee401k = Math.min(
+      Math.floor(sCorpOwner.grossPay * 0.25),
+      Math.max(0, DEFINED_CONTRIBUTION_2027_LIMIT - (effectiveOwner401k + owner401kRoom))
+    );
+    const employer401kRoom = Math.max(0, maxEmployerAfterFullEmployee401k - effectiveEmployer401k);
     const spouse401kRoom =
       spouse.grossPay > 0
         ? Math.max(
@@ -476,7 +506,9 @@ const App: React.FC = () => {
             Math.min(spouse.grossPay, ELECTIVE_401K_2027_LIMIT) - effectiveSpouse401k
           )
         : 0;
-    const hsaRoom = Math.max(0, hsaMaxAllowed - effectiveHsaDeduction);
+    const hsaRoom = isHdhpEligibleScen2
+      ? Math.max(0, hsaMaxAllowed - effectiveHsaDeduction)
+      : 0;
     const capitalLossRoom = Math.max(0, CAPITAL_LOSS_LIMIT - capitalLossDeduction);
     const totalAvailableRoom =
       owner401kRoom + employer401kRoom + spouse401kRoom + hsaRoom + capitalLossRoom;
@@ -568,7 +600,17 @@ const App: React.FC = () => {
     const addOwner401k = Math.min(remainingToCut, levers.owner401kRoom);
     remainingToCut -= addOwner401k;
 
-    const addEmployer401k = Math.min(remainingToCut, levers.employer401kRoom);
+    const effectiveOwner401kAfter = Math.min(
+      inputs.sCorpOwner.grossPay,
+      inputs.sCorpOwner.preTax401k + addOwner401k,
+      ELECTIVE_401K_2027_LIMIT
+    );
+    const maxEmployerAfter = Math.min(
+      Math.floor(inputs.sCorpOwner.grossPay * 0.25),
+      Math.max(0, DEFINED_CONTRIBUTION_2027_LIMIT - effectiveOwner401kAfter)
+    );
+    const safeEmployer401kRoom = Math.max(0, maxEmployerAfter - inputs.sCorpEmployer401k);
+    const addEmployer401k = Math.min(remainingToCut, safeEmployer401kRoom);
     remainingToCut -= addEmployer401k;
 
     const addSpouse401k = Math.min(remainingToCut, levers.spouse401kRoom);
@@ -898,6 +940,17 @@ const App: React.FC = () => {
                         }
                       />
                     </div>
+                    {!results.warnings.isHdhpEligibleScen2 &&
+                      results.effectiveHsaDeduction > 0 && (
+                        <div className="mt-2 p-2 bg-amber-50 border border-amber-200 rounded text-[11px] text-amber-800 flex items-start gap-1.5">
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                          <span>
+                            ACA plan deductible/OOP max does not meet 2027 statutory HDHP rules (Min deductible: $
+                            {inputs.householdSize > 1 ? '3,500' : '1,750'}, Max OOP: $
+                            {inputs.householdSize > 1 ? '17,400' : '8,700'}) required for HSA contributions.
+                          </span>
+                        </div>
+                      )}
                   </div>
                 )}
               </div>
@@ -961,7 +1014,7 @@ const App: React.FC = () => {
                     label="Household Size"
                     tooltip="Total tax household members on Form 1040."
                     value={inputs.householdSize}
-                    onChange={(v) => handleInputChange('householdSize', Math.max(1, v))}
+                    onChange={(v) => handleInputChange('householdSize', Math.max(1, Math.round(v)))}
                     prefix=""
                     step={1}
                   />
@@ -1261,7 +1314,7 @@ const App: React.FC = () => {
                     </div>
                     <p className="text-xs text-slate-700 leading-relaxed">
                       Your household MAGI (
-                      <strong className="font-mono">${results.scenario2.magi.toLocaleString()}</strong>) is $
+                      <strong className="font-mono">${Math.round(results.scenario2.magi).toLocaleString()}</strong>) is $
                       {results.scenario2.cliffGap.toLocaleString()} above the 400% FPL cap (
                       <strong className="font-mono">
                         ${(results.scenario2.povertyLevel * 4).toLocaleString()}
@@ -1409,7 +1462,7 @@ const App: React.FC = () => {
                         + ${inputs.annualPremium.toLocaleString()}
                       </td>
                       <td className="px-4 py-2 text-right text-purple-600 font-mono tabular-nums">
-                        {inputs.applySehiToAca
+                        {results.scenario2.acaDeductibleSEHI > 0
                           ? `+ $${Math.round(results.scenario2.netPremiumAfterSubsidy).toLocaleString()}`
                           : '$0'}
                       </td>
@@ -1427,7 +1480,7 @@ const App: React.FC = () => {
                       <td className="px-4 py-2 text-right font-mono tabular-nums">
                         $
                         {Math.round(
-                          inputs.applySehiToAca
+                          results.scenario2.acaDeductibleSEHI > 0
                             ? results.netK1Scenario2 - results.scenario2.netPremiumAfterSubsidy
                             : results.netK1Scenario2
                         ).toLocaleString()}

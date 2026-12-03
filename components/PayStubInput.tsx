@@ -7,7 +7,7 @@ import {
   SS_WAGE_BASE_2027,
   HSA_2027_FAMILY_LIMIT,
 } from '../types';
-import { HelpCircle, DollarSign, Building2, AlertTriangle, Briefcase } from 'lucide-react';
+import { HelpCircle, DollarSign, AlertTriangle, Briefcase } from 'lucide-react';
 
 interface PayStubInputProps {
   title: string;

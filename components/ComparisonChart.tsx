@@ -101,7 +101,7 @@ export const ComparisonChart: React.FC<ComparisonChartProps> = ({ results }) => 
               <XAxis dataKey="name" tick={{ fontSize: 12 }} />
               <YAxis tickFormatter={(value) => `$${value.toLocaleString()}`} tick={{ fontSize: 11 }} />
               <Tooltip
-                formatter={(value: number) => `$${value.toLocaleString()}`}
+                formatter={(value) => `$${Number(value ?? 0).toLocaleString()}`}
                 contentStyle={{
                   borderRadius: '8px',
                   border: '1px solid #e2e8f0',
@@ -148,13 +148,16 @@ export const ComparisonChart: React.FC<ComparisonChartProps> = ({ results }) => 
               />
               <YAxis tickFormatter={(val) => `$${val.toLocaleString()}`} tick={{ fontSize: 11 }} />
               <Tooltip
-                labelFormatter={(label: number) =>
-                  `Household MAGI: $${Number(label).toLocaleString()} (${(
-                    (Number(label) / results.scenario2.povertyLevel) *
+                labelFormatter={(label) =>
+                  `Household MAGI: $${Math.round(Number(label ?? 0)).toLocaleString()} (${(
+                    (Number(label ?? 0) / results.scenario2.povertyLevel) *
                     100
                   ).toFixed(0)}% FPL)`
                 }
-                formatter={(value: number, name: string) => [`$${Math.round(value).toLocaleString()}`, name]}
+                formatter={(value, name) => [
+                  `$${Math.round(Number(value ?? 0)).toLocaleString()}`,
+                  String(name ?? ''),
+                ]}
                 contentStyle={{
                   borderRadius: '8px',
                   border: '1px solid #e2e8f0',
@@ -214,7 +217,7 @@ export const ComparisonChart: React.FC<ComparisonChartProps> = ({ results }) => 
       <p className="text-xs text-center text-slate-500 mt-3 pt-2 border-t border-slate-100">
         {chartMode === 'bars'
           ? '*Green bar highlights the lower net premium cost strategy.'
-          : `*Vertical lines mark your current MAGI ($${currentMagi.toLocaleString()}) and the 400% FPL cliff ($${cliffMagi.toLocaleString()}).`}
+          : `*Vertical lines mark your current MAGI ($${Math.round(currentMagi).toLocaleString()}) and the 400% FPL cliff ($${cliffMagi.toLocaleString()}).`}
       </p>
     </div>
   );
