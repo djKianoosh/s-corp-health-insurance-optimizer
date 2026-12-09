@@ -12,9 +12,15 @@ import {
   Layers,
   Zap,
   Scale,
+  Upload,
+  Download,
+  FileCode2,
+  FileJson,
+  X,
 } from 'lucide-react';
 import {
   FinancialInputs,
+  InputDocumentMetadata,
   ScenarioResult,
   PayStubData,
   UsageScenarioCost,
@@ -37,6 +43,8 @@ import { ComparisonChart } from './components/ComparisonChart';
 import { AIAdvisor } from './components/AIAdvisor';
 import { UsageScenarioTable } from './components/UsageScenarioTable';
 import { AboutPanel } from './components/AboutPanel';
+import { InputJsonModal, JsonModalTab } from './components/InputJsonModal';
+import { DEFAULT_FINANCIAL_INPUTS, ValidationIssue } from './services/inputSchema';
 
 /**
  * Form 8962 Applicable Percentage Calculator
@@ -70,47 +78,16 @@ function getApplicablePercentage(
 
 const App: React.FC = () => {
   const [isAboutOpen, setIsAboutOpen] = useState(false);
-  const [inputs, setInputs] = useState<FinancialInputs>({
-    sCorpOwner: {
-      grossPay: 85000,
-      preTax401k: 6000,
-      hsaNonTaxable: 3500,
-    },
-    spouse: {
-      grossPay: 48000,
-      preTax401k: 3000,
-      hsaNonTaxable: 1500,
-    },
-    sCorpK1Profit: 20000,
-    sCorpEmployer401k: 0,
-    spouseEmployerType: 'outside',
-    spouseHasEsiOffer: false,
-    otherIncome: 5000,
-    taxExemptInterest: 0,
-    nonTaxableSocialSecurity: 0,
-    capitalLosses: 0,
-    marginalTaxRate: 24,
-    stateTaxRate: 5,
-    includeQBI: false,
-    annualPremium: 16500,
-    planDeductible: 3500,
-    planOOPMax: 17400,
-    planCoinsurance: 20,
-    useSeparateAcaPlan: false,
-    acaPlan: {
-      annualPremium: 16500,
-      planDeductible: 3500,
-      planOOPMax: 17400,
-      planCoinsurance: 20,
-    },
-    fplRegion: 'contiguous',
-    householdSize: 3,
-    subsidyScenario: 'strict_cliff',
-    subsidyCalcMode: 'auto',
-    benchmarkSilverPremium: 18200,
-    estimatedSubsidy: 8400,
-    applySehiToAca: false,
+  const [jsonModalState, setJsonModalState] = useState<{ open: boolean; tab: JsonModalTab }>({
+    open: false,
+    tab: 'import',
   });
+  const [loadedProfile, setLoadedProfile] = useState<{
+    metadata?: InputDocumentMetadata;
+    warnings: ValidationIssue[];
+    defaultedFields: string[];
+  } | null>(null);
+  const [inputs, setInputs] = useState<FinancialInputs>(DEFAULT_FINANCIAL_INPUTS);
 
   const handleInputChange = <K extends keyof FinancialInputs>(field: K, value: FinancialInputs[K]) => {
     setInputs((prev) => ({ ...prev, [field]: value }));
@@ -671,18 +648,113 @@ const App: React.FC = () => {
         </header>
 
         <AboutPanel isOpen={isAboutOpen} onClose={() => setIsAboutOpen(false)} />
+        <InputJsonModal
+          isOpen={jsonModalState.open}
+          initialTab={jsonModalState.tab}
+          currentInputs={inputs}
+          currentMetadata={loadedProfile?.metadata}
+          onImport={(imported) => {
+            setInputs(imported.inputs);
+            setLoadedProfile({
+              metadata: imported.metadata,
+              warnings: imported.warnings,
+              defaultedFields: imported.defaultedFields,
+            });
+          }}
+          onClose={() => setJsonModalState((prev) => ({ ...prev, open: false }))}
+        />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Left Column: User Inputs */}
           <div className="lg:col-span-5 space-y-6">
             <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-              <div className="flex items-center justify-between mb-6 border-b border-slate-100 pb-4">
+              <div className="flex items-center justify-between mb-4 border-b border-slate-100 pb-4">
                 <div className="flex items-center gap-2">
                   <div className="w-1 h-6 bg-blue-500 rounded-full"></div>
                   <h2 className="text-xl font-semibold text-slate-800">Financial &amp; Tax Inputs</h2>
                 </div>
                 <span className="text-xs font-medium text-slate-500">2027 Standards</span>
               </div>
+
+              {/* JSON Profile Toolbar */}
+              <div className="mb-5 p-2.5 bg-slate-50 rounded-lg border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <FileJson className="w-4 h-4 text-blue-600 shrink-0" />
+                  <span className="text-xs font-semibold text-slate-700 truncate">
+                    {loadedProfile?.metadata?.label
+                      ? `Loaded: ${loadedProfile.metadata.label}`
+                      : 'JSON Profile'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    id="btn-open-import-json"
+                    type="button"
+                    onClick={() => setJsonModalState({ open: true, tab: 'import' })}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md bg-blue-600 hover:bg-blue-700 text-white transition-colors shadow-xs"
+                  >
+                    <Upload className="w-3 h-3" />
+                    <span>Import</span>
+                  </button>
+                  <button
+                    id="btn-open-export-json"
+                    type="button"
+                    onClick={() => setJsonModalState({ open: true, tab: 'export' })}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 transition-colors"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>Export</span>
+                  </button>
+                  <button
+                    id="btn-open-schema-json"
+                    type="button"
+                    onClick={() => setJsonModalState({ open: true, tab: 'schema' })}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 transition-colors"
+                  >
+                    <FileCode2 className="w-3 h-3" />
+                    <span>Schema</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Dismissible Loaded Profile Notice / Warnings Strip */}
+              {loadedProfile &&
+                (loadedProfile.metadata?.notes || loadedProfile.warnings.length > 0) && (
+                  <div
+                    className={`mb-5 p-3 rounded-lg border text-xs flex items-start justify-between gap-2 ${
+                      loadedProfile.warnings.length > 0
+                        ? 'bg-amber-50 border-amber-200 text-amber-900'
+                        : 'bg-blue-50/70 border-blue-200 text-blue-900'
+                    }`}
+                  >
+                    <div className="space-y-1 min-w-0">
+                      {loadedProfile.metadata?.notes && (
+                        <p className="leading-snug">
+                          <span className="font-semibold">Notes:</span>{' '}
+                          {loadedProfile.metadata.notes}
+                        </p>
+                      )}
+                      {loadedProfile.warnings.length > 0 && (
+                        <ul className="space-y-0.5 text-[11px] list-disc pl-4">
+                          {loadedProfile.warnings.map((w, idx) => (
+                            <li key={`${w.path}-${idx}`}>
+                              <span className="font-mono font-semibold">{w.path}:</span>{' '}
+                              {w.message}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setLoadedProfile(null)}
+                      aria-label="Dismiss profile notice"
+                      className="p-0.5 rounded hover:bg-black/5 shrink-0"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
 
               <div className="space-y-5">
                 <PayStubInput

@@ -51,7 +51,37 @@ For S-Corp owners (2% shareholders), health insurance coverage offers two distin
 * **S-Corp Schedule K-1 Profit, 25% Employer 401(k) Profit Sharing & QBI (§ 199A) Modeling:** Accurately models Form 1120-S officer compensation deductions, Form 7206 Medicare wage caps, Federal + State marginal tax savings, and the 20% Section 199A Qualified Business Income (QBI) deduction interaction.
 * **Spouse Attribution (IRC § 318) & Employer Coverage (ESI) Firewall:** Enforces IRC § 318 constructive ownership rules when a spouse is employed by the S-Corp, and warns when an outside spouse's employer health plan triggers the IRC § 162(l)(2)(B) SEHI bar and ACA § 36B subsidy firewall.
 * **One-Click MAGI Cliff Optimizer & Interactive Cliff Curve:** Calculates exact remaining 2027 contribution room across Household HSA ($4,500/$9,000), Employee 401(k) ($24,500), S-Corp 25% Employer 401(k), and Capital Loss Harvesting ($3,000) to drop MAGI below 400% FPL with a single click.
+* **Versioned JSON Input Schema (`v1.0`) & Import/Export:** Export scenarios or validate and import JSON profiles generated offline from W-2s, Schedule K-1, 1099s, and Marketplace quotes.
 * **AI Financial Advisor with Search Grounding:** Powered by **Google Gemini 2.5 Flash** with live Google Search grounding to cite IRS Notice 2008-1, Form 7206, Form 8962, and Rev. Proc. 2014-41 rules.
+
+---
+
+## 📥 JSON Input Schema & Import/Export
+
+Rather than manually typing every figure into the UI, you can review your financial reports (W-2s, Form 1120-S Schedule K-1, 1099s, and ACA Marketplace quotes) separately, produce a validated JSON profile, and load it directly via **JSON Profile → Import** in the inputs card.
+
+* **JSON Schema (Draft 2020-12):** [`schemas/financial-inputs.v1.schema.json`](./schemas/financial-inputs.v1.schema.json)
+* **Annotated Example Profile:** [`schemas/financial-inputs.example.json`](./schemas/financial-inputs.example.json)
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/djKianoosh/s-corp-health-insurance-optimizer/main/schemas/financial-inputs.v1.schema.json",
+  "schemaVersion": "1.0",
+  "taxYear": 2027,
+  "metadata": {
+    "label": "2027 Baseline Profile",
+    "notes": "Generated from payroll + K-1 review"
+  },
+  "inputs": {
+    "sCorpOwner": { "grossPay": 85000, "preTax401k": 6000, "hsaNonTaxable": 3500 },
+    "marginalTaxRate": 24,
+    "annualPremium": 16500,
+    "householdSize": 3
+  }
+}
+```
+
+Only `sCorpOwner.grossPay`, `marginalTaxRate`, `annualPremium`, and `householdSize` (plus `acaPlan` when `useSeparateAcaPlan` is `true`) are required; any omitted optional fields default safely to zero/baseline settings, and unknown keys or invalid types are flagged inline before applying.
 
 ---
 

@@ -174,3 +174,23 @@ export interface AIAnalysisResult {
     uri: string;
   }>;
 }
+
+export const INPUT_SCHEMA_VERSION = '1.0' as const;
+export const SUPPORTED_TAX_YEAR = 2027 as const;
+export const INPUT_SCHEMA_URI =
+  'https://raw.githubusercontent.com/djKianoosh/s-corp-health-insurance-optimizer/main/schemas/financial-inputs.v1.schema.json' as const;
+
+export interface InputDocumentMetadata {
+  label?: string;
+  notes?: string;
+  exportedAt?: string;
+}
+
+export interface FinancialInputsDocument {
+  $schema?: string;
+  $comment?: string;
+  schemaVersion: typeof INPUT_SCHEMA_VERSION;
+  taxYear?: number;
+  metadata?: InputDocumentMetadata;
+  inputs: FinancialInputs;
+}

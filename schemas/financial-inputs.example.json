@@ -1,0 +1,51 @@
+{
+  "$schema": "./financial-inputs.v1.schema.json",
+  "schemaVersion": "1.0",
+  "taxYear": 2027,
+  "metadata": {
+    "label": "2027 Baseline - Married S-Corp Family (3-Person Household)",
+    "notes": "Baseline 2027 modeling profile matching the optimizer defaults. Update fields from W-2s, Form 1120-S Schedule K-1, 1099s, and Marketplace SLCSP quotes.",
+    "exportedAt": "2027-01-01T00:00:00.000Z"
+  },
+  "inputs": {
+    "sCorpOwner": {
+      "grossPay": 85000,
+      "preTax401k": 6000,
+      "hsaNonTaxable": 3500
+    },
+    "spouse": {
+      "grossPay": 48000,
+      "preTax401k": 3000,
+      "hsaNonTaxable": 1500
+    },
+    "sCorpK1Profit": 20000,
+    "sCorpEmployer401k": 0,
+    "spouseEmployerType": "outside",
+    "spouseHasEsiOffer": false,
+    "otherIncome": 5000,
+    "taxExemptInterest": 0,
+    "nonTaxableSocialSecurity": 0,
+    "capitalLosses": 0,
+    "marginalTaxRate": 24,
+    "stateTaxRate": 5,
+    "includeQBI": false,
+    "annualPremium": 16500,
+    "planDeductible": 3500,
+    "planOOPMax": 17400,
+    "planCoinsurance": 20,
+    "useSeparateAcaPlan": false,
+    "acaPlan": {
+      "annualPremium": 16500,
+      "planDeductible": 3500,
+      "planOOPMax": 17400,
+      "planCoinsurance": 20
+    },
+    "fplRegion": "contiguous",
+    "householdSize": 3,
+    "subsidyScenario": "strict_cliff",
+    "subsidyCalcMode": "auto",
+    "benchmarkSilverPremium": 18200,
+    "estimatedSubsidy": 8400,
+    "applySehiToAca": false
+  }
+}

@@ -1,0 +1,312 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/djKianoosh/s-corp-health-insurance-optimizer/main/schemas/financial-inputs.v1.schema.json",
+  "title": "S-Corp Health Insurance Optimizer Input File (v1.0)",
+  "description": "Versioned JSON input specification for the S-Corp Health Insurance Optimizer (Tax Year 2027). Designed for reviewing W-2s, Form 1120-S Schedule K-1, 1099s, and ACA Marketplace plan quotes offline and importing a validated profile directly into the web application.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "inputs"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional JSON Schema URI for editor autocomplete and validation."
+    },
+    "$comment": {
+      "type": "string",
+      "description": "Optional human-readable comment ignored by the importer."
+    },
+    "schemaVersion": {
+      "const": "1.0",
+      "description": "Input document format version. Must be \"1.0\"."
+    },
+    "taxYear": {
+      "type": "integer",
+      "minimum": 2020,
+      "maximum": 2100,
+      "default": 2027,
+      "description": "Target tax/coverage year for the financial data. The optimizer computes using 2027 statutory limits and HHS FPL baselines."
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional descriptive metadata for scenario tracking.",
+      "properties": {
+        "label": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Short human-readable scenario title (e.g., \"2027 Baseline - Family HDHP\")."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Optional notes referencing source financial reports, assumptions, or CPA remarks."
+        },
+        "exportedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO 8601 UTC timestamp when this profile was generated or exported."
+        }
+      }
+    },
+    "inputs": {
+      "$ref": "#/$defs/FinancialInputs"
+    }
+  },
+  "$defs": {
+    "PayStubData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "grossPay"
+      ],
+      "description": "Annualized W-2 compensation and pre-tax payroll/HSA figures.",
+      "properties": {
+        "grossPay": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Annual W-2 Box 5 Medicare gross salary before S-Corp health insurance inclusion (Notice 2008-1)."
+        },
+        "preTax401k": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Annual traditional pre-tax employee 401(k) elective deferral (Form W-2 Box 12 Code D; 2027 statutory limit $24,500)."
+        },
+        "hsaNonTaxable": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Annual HSA contribution (Form W-2 Box 12 Code W or Form 8889; 2027 combined household limit $4,500 self-only / $9,000 family)."
+        }
+      }
+    },
+    "PlanDetails": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "annualPremium",
+        "planDeductible",
+        "planOOPMax"
+      ],
+      "description": "Health insurance plan premium and cost-sharing specifications.",
+      "properties": {
+        "annualPremium": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Total annual unsubsidized plan premium in USD."
+        },
+        "planDeductible": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Annual plan deductible in USD (2027 HDHP minimums: $1,750 self-only / $3,500 family)."
+        },
+        "planOOPMax": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Annual out-of-pocket maximum in USD (2027 HDHP caps: $8,700 self-only / $17,400 family)."
+        },
+        "planCoinsurance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 20,
+          "description": "Member coinsurance percentage paid after meeting the deductible until reaching OOP Max (0-100)."
+        }
+      }
+    },
+    "FinancialInputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sCorpOwner",
+        "marginalTaxRate",
+        "annualPremium",
+        "householdSize"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "useSeparateAcaPlan": {
+                "const": true
+              }
+            },
+            "required": [
+              "useSeparateAcaPlan"
+            ]
+          },
+          "then": {
+            "required": [
+              "acaPlan"
+            ]
+          }
+        }
+      ],
+      "description": "Complete set of S-Corp owner, spouse, income, tax rate, health plan, and ACA Marketplace modeling inputs.",
+      "properties": {
+        "sCorpOwner": {
+          "$ref": "#/$defs/PayStubData",
+          "description": "S-Corp >2% shareholder-employee annual W-2 salary, employee 401(k), and HSA contributions."
+        },
+        "spouse": {
+          "$ref": "#/$defs/PayStubData",
+          "description": "Spouse annual W-2 salary, employee 401(k), and HSA contributions (defaults to all zeros if omitted)."
+        },
+        "sCorpK1Profit": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Form 1120-S Schedule K-1 Box 1 ordinary business income BEFORE deducting owner health insurance and S-Corp employer 401(k) contributions."
+        },
+        "sCorpEmployer401k": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "S-Corp employer 401(k) profit-sharing contribution for the owner (up to 25% of W-2 gross salary, subject to $72,000 IRC § 415(c) combined limit)."
+        },
+        "spouseEmployerType": {
+          "type": "string",
+          "enum": [
+            "outside",
+            "scorp"
+          ],
+          "default": "outside",
+          "description": "Spouse employer classification: 'outside' (eligible for Sec. 125 pre-tax payroll HSA) or 'scorp' (IRC § 318 attribution treats spouse as >2% shareholder)."
+        },
+        "spouseHasEsiOffer": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether an outside spouse's employer offers affordable family Employer-Sponsored Insurance (ESI), disqualifying SEHI (IRC § 162(l)(2)(B)) and ACA PTC (IRC § 36B). Forced false when spouseEmployerType is 'scorp'."
+        },
+        "otherIncome": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Other taxable household income (Forms 1099-INT, 1099-DIV, Schedule E rental net income, etc.). Exclude S-Corp tax-free basis distributions."
+        },
+        "taxExemptInterest": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Tax-exempt municipal bond interest (Form 1040 Line 2a). Excluded from regular AGI, added back to ACA MAGI (Form 8962)."
+        },
+        "nonTaxableSocialSecurity": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Non-taxable portion of Social Security benefits (Form 1040 Line 6a minus 6b). Added back to ACA MAGI under IRC § 36B."
+        },
+        "capitalLosses": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Net realized capital losses harvested (Schedule D / Form 8949; capped at $3,000 annual ordinary income offset under IRC § 1211(b))."
+        },
+        "marginalTaxRate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Federal marginal income tax bracket percentage (e.g., 24 for 24%)."
+        },
+        "stateTaxRate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0,
+          "description": "State marginal income tax rate percentage (e.g., 5 for 5%)."
+        },
+        "includeQBI": {
+          "type": "boolean",
+          "default": false,
+          "description": "Model the 20% IRC § 199A Qualified Business Income (QBI) deduction reduction triggered by the SEHI deduction (Treas. Reg. § 1.199A-3(b)(1)(vi))."
+        },
+        "annualPremium": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Primary health plan total annual unsubsidized premium in USD (Scenario 1, and Scenario 2 when useSeparateAcaPlan is false)."
+        },
+        "planDeductible": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Primary health plan annual deductible in USD."
+        },
+        "planOOPMax": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Primary health plan annual out-of-pocket maximum in USD."
+        },
+        "planCoinsurance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 20,
+          "description": "Primary health plan coinsurance percentage after deductible (0-100)."
+        },
+        "useSeparateAcaPlan": {
+          "type": "boolean",
+          "default": false,
+          "description": "Set true to evaluate a separate ACA Marketplace plan (acaPlan) in Scenario 2 instead of reusing the primary plan."
+        },
+        "acaPlan": {
+          "$ref": "#/$defs/PlanDetails",
+          "description": "Separate ACA Marketplace plan specs for Scenario 2. Required when useSeparateAcaPlan is true; otherwise defaults to primary plan specs."
+        },
+        "fplRegion": {
+          "type": "string",
+          "enum": [
+            "contiguous",
+            "alaska",
+            "hawaii"
+          ],
+          "default": "contiguous",
+          "description": "2027 HHS Federal Poverty Level schedule region ('contiguous' for 48 states & D.C., 'alaska', or 'hawaii')."
+        },
+        "householdSize": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Total tax household size on Form 1040 (integer >= 1). Sizes > 1 apply family HDHP/HSA limits."
+        },
+        "subsidyScenario": {
+          "type": "string",
+          "enum": [
+            "strict_cliff",
+            "enhanced_extension"
+          ],
+          "default": "strict_cliff",
+          "description": "ACA subsidy policy rule: 'strict_cliff' (2027 baseline 400% FPL cliff) or 'enhanced_extension' (8.5% MAGI cap)."
+        },
+        "subsidyCalcMode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "manual"
+          ],
+          "default": "auto",
+          "description": "Form 8962 PTC computation method: 'auto' (dynamic SLCSP formula) or 'manual' (explicit estimatedSubsidy)."
+        },
+        "benchmarkSilverPremium": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Annual premium of the Second Lowest Cost Silver Plan (SLCSP) for Form 8962 auto PTC calculation."
+        },
+        "estimatedSubsidy": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Manual annual ACA Premium Tax Credit override used when subsidyCalcMode is 'manual'."
+        },
+        "applySehiToAca": {
+          "type": "boolean",
+          "default": false,
+          "description": "Apply IRS Rev. Proc. 2014-41 iterative solver to claim SEHI on the net unsubsidized ACA premium when S-Corp reimburses an individual Marketplace plan."
+        }
+      }
+    }
+  }
+}
